@@ -26,7 +26,11 @@ let
   propagatePackages = packages: let
     validPackages = filter (d: d != null) packages;
     partitionedPackages = partition (d: (d.rosPackage or false) || (hasAttr "pythonModule" d)) validPackages;
-    rosPackages = partitionedPackages.right;
+    # A multi-output Python package can be listed in propagatedBuildInputs by
+    # its dev output (stdenv propagates dev outputs), which holds no
+    # site-packages; linking it would leave the module out of the env.
+    rosPackages = map (d: if hasAttr "pythonModule" d then d.out or d else d)
+      partitionedPackages.right;
     otherPackages = partitionedPackages.wrong;
     rosPropagatedPackages = unique (concatLists (catAttrs "propagatedBuildInputs" rosPackages));
     recurse = propagatePackages rosPropagatedPackages;
